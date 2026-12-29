@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《無名之身》THE UNCLAIMED — 互動解謎策展</title>
+  <style>
+    :root {
+      --bg-deep: #0b1016;
+      --bg-panel: rgba(16, 24, 34, 0.94);
+      --border-subtle: rgba(154, 182, 208, 0.24);
+      --text-main: #e4ebf2;
+      --text-muted: #98a9ba;
+      --accent-blue: #4ea8ff;
+      --accent-red: #ff5c5c;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; background: var(--bg-deep); color: var(--text-main);
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      min-height: 100vh; overflow-x: hidden;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 16px; background: rgba(10, 15, 22, 0.92);
+      backdrop-filter: blur(10px); border-bottom: 1px solid var(--border-subtle);
+    }
+    .brand { display: flex; align-items: baseline; gap: 8px; font-weight: 700; }
+    .brand span { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+    .breadcrumb { font-size: 13px; color: #b8cde0; font-weight: 600; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      background: rgba(30, 44, 61, 0.9); color: var(--text-main);
+      border: 1px solid var(--border-subtle); border-radius: 8px;
+      padding: 7px 12px; font-size: 13px; cursor: pointer;
+    }
+    button:hover { background: rgba(46, 68, 94, 0.98); }
+    button.primary { background: #255a8a; border-color: #4ea8ff; }
+
+    .stage-wrap { max-width: 1040px; margin: 14px auto; padding: 0 14px 28px; }
+    .scene-box {
+      position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 74vh;
+      background: #0d131b; border: 1px solid var(--border-subtle);
+      border-radius: var(--radius); overflow: hidden; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    }
+    .scene-bg {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+      background: #0d151e; pointer-events: none; user-select: none; -webkit-user-drag: none; z-index: 1;
+    }
+    #hotspots-layer { position: absolute; inset: 0; z-index: 10; }
+    #inline-detail-layer { position: absolute; inset: 0; z-index: 25; pointer-events: none; }
+
+    .hotspot {
+      position: absolute; transform: translate(-50%, -50%); display: flex;
+      flex-direction: column; align-items: center; gap: 4px;
+      background: transparent; border: none; padding: 4px; cursor: pointer;
+    }
+    .hotspot:hover .hotspot-label { border-color: #fff; background: rgba(20, 32, 46, 0.98); }
+    .dot {
+      width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff;
+      animation: pulse 2.2s infinite ease-out;
+    }
+    .dot.blue { background: var(--accent-blue); box-shadow: 0 0 14px rgba(78, 168, 255, 0.9); }
+    .dot.red { background: var(--accent-red); box-shadow: 0 0 14px rgba(255, 92, 92, 0.9); }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(78, 168, 255, 0.65); }
+      70% { box-shadow: 0 0 0 13px rgba(78, 168, 255, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(78, 168, 255, 0); }
+    }
+    .hotspot-label {
+      background: rgba(11, 16, 22, 0.92); border: 1px solid var(--border-subtle);
+      color: var(--text-main); font-size: 11.5px; padding: 2px 7px; border-radius: 6px;
+      white-space: nowrap; pointer-events: none;
+    }
+    .hotspot-sub {
+      font-size: 10.5px; color: var(--text-muted); background: rgba(11, 16, 22, 0.84);
+      padding: 1px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none;
+    }
+
+    .inline-detail {
+      position: absolute; transform: translate(-50%, 10px); width: min(320px, 86vw);
+      background: rgba(12, 18, 26, 0.97); border: 1px solid rgba(78, 168, 255, 0.65);
+      border-radius: 10px; padding: 12px 14px; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.7);
+      pointer-events: auto;
+    }
+    .inline-detail h4 { margin: 0 0 6px; font-size: 14px; color: #8ecaff; }
+    .inline-detail p { margin: 0 0 10px; font-size: 13px; line-height: 1.55; }
+
+    .keypad-screen {
+      position: absolute; left: 40.5%; top: 29%; width: 19%; height: 10%;
+      display: flex; align-items: center; justify-content: center; letter-spacing: 0.4em;
+      font-size: clamp(18px, 3vw, 34px); font-weight: 700; color: #9df2b8;
+      background: rgba(8, 16, 12, 0.78); border-radius: 6px; pointer-events: none;
+    }
+    .keypad-grid {
+      position: absolute; left: 40.5%; top: 46%; width: 19%; height: 27%;
+      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, 1fr); gap: 4%;
+    }
+    .key-btn {
+      background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.32);
+      color: #e4ebf2; font-size: 14px; font-weight: 700; padding: 0; border-radius: 6px;
+    }
+    .key-btn:hover { background: rgba(78, 168, 255, 0.35); }
+
+    .caption-bar {
+      margin-top: 12px; background: var(--bg-panel); border: 1px solid var(--border-subtle);
+      border-radius: var(--radius); padding: 14px 16px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .caption-text { font-size: 14px; line-height: 1.65; flex: 1 1 520px; }
+    .scene-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(5, 8, 13, 0.86); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; flex-direction: column;
+      gap: 14px; padding: 16px; z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .flip-stage { width: min(560px, 92vw); aspect-ratio: 4 / 3; perspective: 1400px; position: relative; }
+    .flip-inner {
+      position: relative; width: 100%; height: 100%; transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1); cursor: pointer;
+    }
+    .flip-inner.flipped { transform: rotateY(180deg); }
+    .flip-face {
+      position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden;
+      -webkit-backface-visibility: hidden; border-radius: 12px; overflow: hidden;
+      border: 1px solid var(--border-subtle);
+    }
+    .flip-back { transform: rotateY(180deg); }
+
+    .ticket-front {
+      background: linear-gradient(145deg, #f3e8cf, #e3d1ab); color: #1d2228;
+      padding: 24px; height: 100%; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .ticket-top { display: flex; justify-content: space-between; font-size: 14px; }
+    .ticket-route { text-align: center; font-size: clamp(28px, 5vw, 46px); font-weight: 800; }
+    .ticket-back {
+      background-color: #efe4ca;
+      background-image: radial-gradient(rgba(92, 74, 52, 0.22) 1px, transparent 1px);
+      background-size: 18px 18px; color: #24211e; padding: 26px; height: 100%;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .ticket-back-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid rgba(60, 46, 32, 0.28); padding-bottom: 10px; font-size: 14px;
+    }
+    .ticket-flip-hint { color: #8c3b2b; font-weight: 600; }
+    .ticket-quote {
+      font-style: italic; font-size: clamp(19px, 3vw, 26px); line-height: 1.85;
+      text-align: center; color: #2f2822; margin: auto 0;
+    }
+    .photo-face, .photo-face img { width: 100%; height: 100%; object-fit: cover; }
+    .photo-back-fallback {
+      width: 100%; height: 100%; background: #efe4c8; color: #2c2620;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    }
+    .photo-back-date { font-size: clamp(24px, 4vw, 36px); font-weight: 700; }
+
+    .modal-caption {
+      width: min(560px, 92vw); background: var(--bg-panel); border: 1px solid var(--border-subtle);
+      border-radius: 10px; padding: 12px 14px; font-size: 13.5px; line-height: 1.6; text-align: center;
+    }
+
+    .drawer {
+      position: fixed; top: 0; right: -500px; width: min(480px, 96vw); height: 100vh;
+      background: #0f1620; border-left: 1px solid var(--border-subtle); z-index: 70;
+      padding: 18px; overflow-y: auto; transition: right 0.25s ease;
+    }
+    .drawer.open { right: 0; }
+    .quiz-block {
+      border: 1px solid var(--border-subtle); border-radius: 10px;
+      padding: 10px 12px; margin-bottom: 12px; background: rgba(18, 28, 40, 0.7);
+    }
+    .quiz-block h5 { margin: 0 0 8px; font-size: 13.5px; color: #9ecfff; }
+    .quiz-opt { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; margin: 5px 0; cursor: pointer; }
+    textarea {
+      width: 100%; min-height: 70px; background: #090e14; color: var(--text-main);
+      border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;
+      font-family: inherit; font-size: 13px;
+    }
+    .story-output {
+      margin-top: 12px; padding: 12px; border-radius: 8px;
+      background: rgba(37, 90, 138, 0.18); border: 1px solid rgba(78, 168, 255, 0.4);
+      font-size: 13px; line-height: 1.75; white-space: pre-line;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">《無名之身》<span>THE UNCLAIMED</span></div>
+    <div class="breadcrumb" id="breadcrumb">主衣櫃</div>
+    <div class="toolbar">
+      <button type="button" id="btn-back" style="display:none;">← 返回上一層</button>
+      <button type="button" id="btn-deduction" class="primary">推演筆記＆身世表</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <div class="scene-box" id="scene-box">
+      <img class="scene-bg" id="scene-bg" data-scene="scene1" alt="場景畫面" />
+      <div id="hotspots-layer"></div>
+      <div id="inline-detail-layer"></div>
+    </div>
+    <div class="caption-bar">
+      <div class="caption-text" id="caption-text">「他們有名字，卻在最後一哩路失去了歸屬。」</div>
+      <div class="scene-actions" id="scene-actions"></div>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="flip-modal">
+    <div class="flip-stage">
+      <div class="flip-inner" id="flip-inner" title="點擊翻轉正反面">
+        <div class="flip-face" id="flip-front"></div>
+        <div class="flip-face flip-back" id="flip-back"></div>
+      </div>
+    </div>
+    <div class="modal-caption" id="modal-caption"></div>
+    <div style="display:flex; gap:10px;">
+      <button type="button" id="btn-flip-toggle">翻轉正反面 ↻</button>
+      <button type="button" id="btn-modal-close">關閉 ×</button>
+    </div>
+  </div>
+
+  <aside class="drawer" id="drawer">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h3 style="margin:0;">主角身世推演表</h3>
+      <button type="button" id="btn-drawer-close">✕</button>
+    </div>
+    <p style="font-size:12.5px; color:var(--text-muted); margin:0 0 12px;">
+      從四個線索維度勾選出符合展品證據的選項（混有干擾項），再生成主角完整身世。
+    </p>
+
+    <div class="quiz-block" data-q="family">
+      <h5>一、家庭關係</h5>
+      <label class="quiz-opt"><input type="checkbox" value="estranged" /> 與原生家庭長期失聯，車票與電話留言顯示關係斷裂</label>
+      <label class="quiz-opt"><input type="checkbox" value="big_family" /> 三代同堂住在豪宅，每天都有家人輪流探望</label>
+      <label class="quiz-opt"><input type="checkbox" value="photo_bond" /> 留有 2008 年 5 月 7 號的撕裂合照，但未留下家屬聯絡方式</label>
+    </div>
+
+    <div class="quiz-block" data-q="economy">
+      <h5>二、經濟</h5>
+      <label class="quiz-opt"><input type="checkbox" value="broke" /> 存摺餘額僅剩 19 元，並有逾期未繳的超商繳費單</label>
+      <label class="quiz-opt"><input type="checkbox" value="wealthy" /> 擁有數百萬定存與房產信託，財力雄厚</label>
+      <label class="quiz-opt"><input type="checkbox" value="unclaimed_notice" /> 面對 25 天公告認領期限，無力安排身後事</label>
+    </div>
+
+    <div class="quiz-block" data-q="health">
+      <h5>三、身體狀況</h5>
+      <label class="quiz-opt"><input type="checkbox" value="illness" /> 抽屜內有大量診斷證明、藥盒與藥罐，長期承受病痛</label>
+      <label class="quiz-opt"><input type="checkbox" value="athlete" /> 體能極佳、從未就醫，剛完成全馬比賽</label>
+      <label class="quiz-opt"><input type="checkbox" value="alone_care" /> 獨自面對療程與生活起居，缺乏照護支援</label>
+    </div>
+
+    <div class="quiz-block" data-q="name">
+      <h5>四、名字</h5>
+      <label class="quiz-opt"><input type="checkbox" value="lin_zhiming" /> 身分證記載姓名為「林志明」，戶籍登記在彰化縣</label>
+      <label class="quiz-opt"><input type="checkbox" value="royal" /> 登記為皇室貴族後裔，擁有外交護照</label>
+      <label class="quiz-opt"><input type="checkbox" value="unclaimed_status" /> 雖有本名，卻在公告期滿後面臨「無名之身」的處境</label>
+    </div>
+
+    <textarea id="custom-note" placeholder="補充你的推演觀察（選填，會自動儲存）..."></textarea>
+    <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+      <button type="button" class="primary" id="btn-generate-story">生成主角完整身世</button>
+      <button type="button" id="btn-copy-story">複製故事</button>
+      <button type="button" id="btn-reset-deduction">重填</button>
+    </div>
+    <div class="story-output" id="story-output">勾選四個維度的線索後點擊「生成主角完整身世」。</div>
+  </aside>
+
+  <script>
+    const SAFE_CODE = "0507";
+    const STORAGE_KEY = "unclaimed_wardrobe_svg_v1";
+
+    const JACKET_STATES = [
+      { key: "jacket_worn", name: "破舊", desc: "袖口磨損起毛，左胸口袋隱約露出一角車票。" },
+      { key: "jacket_aged", name: "微舊", desc: "布料泛白但仍整齊，左胸口袋插著一張泛黃車票。" },
+      { key: "jacket_new", name: "全新", desc: "摺痕分明卻出現在舊衣櫃裡，口袋裡放著車票。" },
+      { key: "jacket_wet", name: "沾有雨水", desc: "肩線與下襬殘留雨痕，口袋裡還留著車票。" }
+    ];
+
+    const state = {
+      scene: "scene1", history: [], jacketState: JACKET_STATES[0],
+      safeUnlocked: false, keypadInput: "", feedbackMsg: "",
+      selections: { family: [], economy: [], health: [], name: [] },
+      customNote: "", story: ""
+    };
+
+    function makeSceneSvg(slotKey, accent = "#2c3e50") {
+      let body = "";
+      if (slotKey === "scene1") {
+        body = `
+          <rect x="275" y="95" width="650" height="715" rx="8" fill="#18222d" stroke="#36485a" stroke-width="4"/>
+          <polygon points="155,120 275,95 275,810 155,785" fill="#121a23" stroke="#2c3c4c" stroke-width="3"/>
+          <polygon points="925,95 1045,120 1045,785 925,810" fill="#1b2936" stroke="#486075" stroke-width="3"/>
+          <polygon points="942,135 1028,152 1028,754 942,772" fill="#2b4154" opacity="0.82"/>
+          <line x1="615" y1="95" x2="615" y2="810" stroke="#0c1218" stroke-width="10"/>
+          <line x1="305" y1="190" x2="595" y2="190" stroke="#5b6f82" stroke-width="6"/>
+          <path d="M350,190 L325,470 L395,470 L390,190 Z" fill="#32434f"/>
+          <path d="M405,190 L395,490 L465,490 L455,190 Z" fill="#465863"/>
+          <path d="M470,190 L468,460 L535,460 L520,190 Z" fill="#3b4d49"/>
+          <path d="M530,190 L538,480 L590,480 L570,190 Z" fill="#525d66"/>
+          <rect x="315" y="635" width="235" height="145" rx="6" fill="#6f5c48" stroke="#8a745d" stroke-width="2"/>
+          <rect x="395" y="662" width="75" height="18" rx="4" fill="#3d3227"/>
+          <line x1="620" y1="265" x2="920" y2="265" stroke="#2c3c4c" stroke-width="8"/>
+          <rect x="675" y="195" width="185" height="66" rx="4" fill="#3a4754"/>
+          <line x1="620" y1="470" x2="920" y2="470" stroke="#2c3c4c" stroke-width="8"/>
+          <rect x="675" y="365" width="195" height="102" rx="4" fill="#77634e"/>
+          <rect x="635" y="485" width="270" height="105" rx="4" fill="#202a35" stroke="#394b5d" stroke-width="2"/>
+          <path d="M740,532 Q770,556 800,532" fill="none" stroke="#6f8296" stroke-width="5" stroke-linecap="round"/>
+          <rect x="635" y="602" width="270" height="192" rx="6" fill="#5c2b2b" stroke="#874848" stroke-width="3"/>
+          <circle cx="770" cy="698" r="38" fill="#2c333a" stroke="#8a96a3" stroke-width="4"/>
+          <circle cx="770" cy="698" r="14" fill="#171b1f"/>
+          <rect x="662" y="675" width="18" height="58" rx="4" fill="#4f5861"/>
+          <rect x="852" y="678" width="14" height="44" rx="3" fill="#24292e"/>
+        `;
+      } else if (slotKey === "scene2") {
+        body = `
+          <line x1="140" y1="180" x2="1060" y2="180" stroke="#6d8196" stroke-width="10"/>
+          <path d="M240,180 L195,740 L355,740 L330,180 Z" fill="#324452" stroke="#4f6678" stroke-width="3"/>
+          <path d="M430,180 L395,770 L575,770 L540,180 Z" fill="#425558" stroke="#61787c" stroke-width="3"/>
+          <path d="M630,180 L605,750 L795,750 L750,180 Z" fill="#37483d" stroke="#53685a" stroke-width="3"/>
+          <path d="M840,180 L825,730 L995,730 L950,180 Z" fill="#4e5866" stroke="#6c798c" stroke-width="3"/>
+        `;
+      } else if (slotKey.startsWith("jacket_")) {
+        const coatFill = slotKey === "jacket_wet" ? "#263b47" : slotKey === "jacket_new" ? "#46574c" : "#3a463d";
+        const rainLines = slotKey === "jacket_wet"
+          ? `<path d="M430,220 L422,560 M520,240 L515,610 M730,230 L738,590 M810,260 L805,540" stroke="#88b8d8" stroke-width="3" opacity="0.65"/>`
+          : "";
+        body = `
+          <path d="M310,120 L890,120 L980,820 L220,820 Z" fill="${coatFill}" stroke="#6c8075" stroke-width="4"/>
+          <polygon points="520,120 600,320 680,120" fill="#232c33"/>
+          <rect x="570" y="120" width="60" height="700" fill="#172028"/>
+          <rect x="395" y="370" width="165" height="145" rx="8" fill="#2a352e" stroke="#687a70" stroke-width="3"/>
+          <rect x="640" y="370" width="165" height="145" rx="8" fill="#232c28" stroke="#7d8f86" stroke-width="3"/>
+          <polygon points="710,392 785,410 770,476 695,456" fill="#ede0c2" stroke="#5b4d3b" stroke-width="2"/>
+          <text x="740" y="438" text-anchor="middle" fill="#2b241d" font-size="22" font-weight="700">車票</text>
+          ${rainLines}
+        `;
+      } else if (slotKey === "scene5") {
+        body = `
+          <polygon points="180,210 1020,210 930,790 270,790" fill="#6f5a44" stroke="#9d8265" stroke-width="4"/>
+          <!-- 左上角鑰匙 SVG -->
+          <rect x="275" y="265" width="265" height="175" rx="8" fill="#463b2f" stroke="#7d6b57" stroke-width="2"/>
+          <circle cx="350" cy="348" r="34" fill="none" stroke="#c8b99e" stroke-width="9"/>
+          <line x1="384" y1="348" x2="495" y2="348" stroke="#c8b99e" stroke-width="9" stroke-linecap="round"/>
+          <line x1="458" y1="348" x2="458" y2="384" stroke="#c8b99e" stroke-width="8"/>
+          <line x1="486" y1="348" x2="486" y2="376" stroke="#c8b99e" stroke-width="8"/>
+          <!-- 右側超商繳費單 -->
+          <rect x="625" y="280" width="305" height="330" rx="6" fill="#efe6d2" stroke="#8f7e68" stroke-width="3"/>
+          <text x="777" y="345" text-anchor="middle" fill="#221e1b" font-size="34" font-weight="800">超商繳費單</text>
+          <line x1="665" y1="372" x2="890" y2="372" stroke="#5b5248" stroke-width="2"/>
+          <rect x="665" y="395" width="225" height="24" fill="#3a3530" opacity="0.75"/>
+          <text x="777" y="555" text-anchor="middle" fill="#6e2b2b" font-size="26" font-weight="700">逾期 NT$420</text>
+          <!-- 左下撕裂相片 -->
+          <rect x="310" y="485" width="270" height="230" rx="4" fill="#8b7963"/>
+          <text x="445" y="615" text-anchor="middle" fill="#2a241e" font-size="30">撕裂相片</text>
+        `;
+      } else if (slotKey === "scene6") {
+        body = `
+          <rect x="150" y="140" width="900" height="630" rx="12" fill="#2c2621" stroke="#6c5e50" stroke-width="4"/>
+          <rect x="205" y="195" width="315" height="395" fill="#e6decb"/>
+          <text x="362" y="265" text-anchor="middle" fill="#26221e" font-size="30">診斷證明書</text>
+          <!-- 更多藥盒與藥罐 -->
+          <rect x="555" y="185" width="130" height="92" rx="6" fill="#d9e4ec" stroke="#6c7d8c" stroke-width="3"/>
+          <text x="620" y="240" text-anchor="middle" fill="#1e2a33" font-size="22" font-weight="700">藥盒</text>
+          <rect x="702" y="192" width="102" height="84" rx="6" fill="#ead4b4" stroke="#7d6448" stroke-width="3"/>
+          <circle cx="868" cy="242" r="46" fill="#5e3a28" stroke="#9d7358" stroke-width="4"/>
+          <rect x="838" y="184" width="60" height="22" rx="4" fill="#c9ced3"/>
+          <circle cx="955" cy="260" r="36" fill="#2e5466" stroke="#6c9bb0" stroke-width="3"/>
+          <rect x="235" y="625" width="120" height="95" rx="6" fill="#c8d8cf" stroke="#597366" stroke-width="3"/>
+          <circle cx="425" cy="672" r="42" fill="#6b442a" stroke="#a67a5b" stroke-width="3"/>
+          <!-- 公告認領期 -->
+          <rect x="565" y="335" width="390" height="365" fill="#dfd3bc"/>
+          <text x="760" y="405" text-anchor="middle" fill="#2b241d" font-size="34" font-weight="700">公告認領期</text>
+          <rect x="615" y="440" width="290" height="66" fill="#585858" opacity="0.72"/>
+        `;
+      } else if (slotKey === "scene7") {
+        body = `
+          <rect x="220" y="110" width="760" height="680" rx="14" fill="#4f2525" stroke="#8d4c4c" stroke-width="6"/>
+          <rect x="465" y="240" width="270" height="430" rx="12" fill="#272d33" stroke="#7d8a96" stroke-width="4"/>
+          <rect x="505" y="285" width="190" height="82" rx="6" fill="#101814"/>
+          <circle cx="600" cy="545" r="46" fill="#3a424a" stroke="#b5c2ce" stroke-width="4"/>
+        `;
+      } else if (slotKey === "scene7b") {
+        body = `
+          <rect x="330" y="90" width="540" height="720" rx="18" fill="#2c333a" stroke="#7a8896" stroke-width="5"/>
+          <rect x="486" y="261" width="228" height="90" rx="8" fill="#0d1612" stroke="#53685c" stroke-width="3"/>
+          <rect x="486" y="414" width="228" height="243" rx="8" fill="#1d2329" stroke="#5c6a78" stroke-width="3"/>
+        `;
+      } else if (slotKey === "scene8") {
+        body = `
+          <rect x="190" y="110" width="620" height="680" rx="12" fill="#3b2020" stroke="#854848" stroke-width="6"/>
+          <polygon points="810,110 1020,170 1020,730 810,790" fill="#542c2c" stroke="#985858" stroke-width="5"/>
+          <rect x="290" y="570" width="260" height="145" rx="6" fill="#d9e3ec"/>
+          <text x="420" y="652" text-anchor="middle" fill="#1c2630" font-size="30">身分證</text>
+          <rect x="575" y="435" width="170" height="215" rx="6" fill="#3f4a52" stroke="#8c9ba6" stroke-width="3"/>
+          <text x="660" y="548" text-anchor="middle" fill="#e6eef5" font-size="30">存摺</text>
+        `;
+      }
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#101822"/><stop offset="100%" stop-color="${accent}"/>
+        </linearGradient></defs>
+        <rect width="1200" height="900" fill="url(#g)"/>${body}
+      </svg>`;
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          safeUnlocked: state.safeUnlocked,
+          selections: state.selections,
+          customNote: state.customNote,
+          story: state.story
+        }));
+      } catch (_) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        state.safeUnlocked = !!raw.safeUnlocked;
+        if (raw.selections) state.selections = { ...state.selections, ...raw.selections };
+        state.customNote = raw.customNote || "";
+        state.story = raw.story || "";
+      } catch (_) {}
+    }
+
+    function goScene(nextScene) {
+      state.feedbackMsg = "";
+      document.getElementById("inline-detail-layer").innerHTML = "";
+      if (state.scene !== nextScene) state.history.push(state.scene);
+      state.scene = nextScene;
+      if (nextScene === "scene3") {
+        state.jacketState = JACKET_STATES[Math.floor(Math.random() * JACKET_STATES.length)];
+      }
+      render();
+    }
+
+    function showInlineDetail(xPct, yPct, title, text) {
+      const safeX = Math.max(22, Math.min(78, xPct));
+      const safeY = Math.max(8, Math.min(68, yPct));
+      const layer = document.getElementById("inline-detail-layer");
+      layer.innerHTML = `
+        <div class="inline-detail" style="left:${safeX}%; top:${safeY}%;">
+          <h4>${title}</h4><p>${text}</p>
+          <button type="button" id="btn-close-inline">知道了</button>
+        </div>
+      `;
+      document.getElementById("btn-close-inline").onclick = () => { layer.innerHTML = ""; };
+    }
+
+    function openFlipModal({ frontHtml, backHtml, caption }) {
+      const inner = document.getElementById("flip-inner");
+      inner.classList.remove("flipped");
+      document.getElementById("flip-front").innerHTML = frontHtml;
+      document.getElementById("flip-back").innerHTML = backHtml;
+      document.getElementById("modal-caption").textContent = caption;
+      document.getElementById("flip-modal").classList.add("open");
+    }
+
+    function openTicketModal() {
+      const frontHtml = `<div class="ticket-front">
+        <div class="ticket-top"><span>臺灣鐵路管理局・區間車票</span><span>NO. 0419-A</span></div>
+        <div class="ticket-route">台北 → 彰化</div>
+        <div class="ticket-top"><span>2019.04.19</span><span>點擊翻面 ↻</span></div>
+      </div>`;
+      const backHtml = `<div class="ticket-back">
+        <div class="ticket-back-header"><span>背面・手寫痕跡</span><span class="ticket-flip-hint">點擊翻回 ↻</span></div>
+        <div class="ticket-quote">「9/22記得再打一通電話……如果還是沒人接就算了。」</div>
+        <div style="text-align:center;font-size:12px;opacity:0.7;">泛黃點陣紙背</div>
+      </div>`;
+      openFlipModal({ frontHtml, backHtml, caption: "從外套口袋抽出的單程車票。點擊可 3D 翻轉查看背面。" });
+    }
+
+    function openPhotoModal() {
+      const frontSrc = makeSceneSvg("photo_front", "#3b3228");
+      const frontHtml = `<div class="photo-face"><img src="${frontSrc}" alt="破舊照片正面" /></div>`;
+      const backHtml = `<div class="photo-back-fallback">
+        <div style="font-size:13px;opacity:0.75;">相紙背面手寫</div>
+        <div class="photo-back-date">2008年 5月7號</div>
+      </div>`;
+      openFlipModal({ frontHtml, backHtml, caption: "圖中的女人似乎不是衣櫃的主人，但竟然有照片應該是跟衣櫃主人很親近的關係吧……" });
+    }
+
+    function openIdCardModal() {
+      const frontHtml = `<div class="ticket-front" style="background:linear-gradient(135deg,#dce7f2,#b8cde0);">
+        <div class="ticket-top"><strong>中華民國國民身分證</strong><span>策展模擬物</span></div>
+        <div style="font-size:16px;line-height:1.9;"><div>姓名：林志明</div><div>戶籍：彰化縣・無依註記</div><div>發證日期：2008 年 5 月 7 日</div></div>
+        <div class="ticket-top"><span>點擊翻轉查看背面 ↻</span><span></span></div>
+      </div>`;
+      const backHtml = `<div class="ticket-back">
+        <div class="ticket-back-header"><span>身分證背面</span><span class="ticket-flip-hint">點擊翻回 ↻</span></div>
+        <div style="text-align:center;font-size:16px;line-height:1.8;">配偶欄：空白<br/>役別：已免役<br/>備註：家屬聯繫紀錄中斷</div>
+        <div style="text-align:center;font-size:12px;opacity:0.7;">無名之身策展檔案</div>
+      </div>`;
+      openFlipModal({ frontHtml, backHtml, caption: "保險櫃內的身分證。點擊可 3D 翻轉正反面。" });
+    }
+
+    function renderHotspots(items) {
+      const layer = document.getElementById("hotspots-layer");
+      layer.innerHTML = items.map((item, idx) => `
+        <button type="button" class="hotspot" data-hs="${idx}" style="left:${item.x}%; top:${item.y}%;" aria-label="${item.label || item.labelAbove || '互動點'}">
+          ${item.labelAbove ? `<span class="hotspot-label">${item.labelAbove}</span>` : ""}
+          <span class="dot ${item.color || "blue"}"></span>
+          ${item.label ? `<span class="hotspot-label">${item.label}</span>` : ""}
+          ${item.sub ? `<span class="hotspot-sub">${item.sub}</span>` : ""}
+        </button>
+      `).join("");
+      layer.querySelectorAll(".hotspot").forEach((el) => {
+        el.addEventListener("click", () => {
+          const fn = items[Number(el.dataset.hs)]?.onClick;
+          if (typeof fn === "function") fn();
+        });
+      });
+    }
+
+    function render() {
+      const bg = document.getElementById("scene-bg");
+      const bc = document.getElementById("breadcrumb");
+      const caption = document.getElementById("caption-text");
+      const actions = document.getElementById("scene-actions");
+      const btnBack = document.getElementById("btn-back");
+      bg.dataset.scene = state.scene;
+      btnBack.style.display = state.history.length ? "inline-block" : "none";
+      actions.innerHTML = "";
+
+      if (state.scene === "scene1") {
+        bc.textContent = "主衣櫃";
+        bg.src = makeSceneSvg("scene1", "#1c2a38");
+        caption.textContent = "「他們有名字，卻在最後一哩路失去了歸屬。」";
+        renderHotspots([
+          { x: 37, y: 27, color: "blue", label: "【衣桿區】", sub: "檢視衣物狀態", onClick: () => goScene("scene2") },
+          { x: 35, y: 78, color: "blue", label: "【收納盒】", sub: "探索生活痕跡", onClick: () => goScene("scene5") },
+          { x: 64, y: 60, color: "blue", label: "【抽屜】", sub: "翻找隱蔽物件", onClick: () => goScene("scene6") },
+          { x: 64, y: 78, color: "red", label: "【保險櫃】", sub: state.safeUnlocked ? "已解鎖" : "輸入密碼解鎖", onClick: () => goScene(state.safeUnlocked ? "scene8" : "scene7") },
+          { x: 79, y: 53, color: "blue", label: "【櫃門穿衣鏡】", sub: "對鏡反思", onClick: () => showInlineDetail(79, 53, "櫃門穿衣鏡", "鏡面蒙著一層薄霧，映不出誰真正擁有這座衣櫃。") }
+        ]);
+      } else if (state.scene === "scene2") {
+        bc.textContent = "主衣櫃 > 衣桿區";
+        bg.src = makeSceneSvg("scene2", "#1f2d3b");
+        caption.textContent = "衣桿上掛著數件外套，點擊查看衣物狀態。";
+        renderHotspots([{ x: 48, y: 52, color: "red", label: "查看衣物狀態", onClick: () => goScene("scene3") }]);
+      } else if (state.scene === "scene3") {
+        const js = state.jacketState;
+        bc.textContent = `主衣櫃 > 衣桿區 > 外套特寫（${js.name}）`;
+        bg.src = makeSceneSvg(js.key, "#27382f");
+        caption.textContent = `【狀態：${js.name}】${js.desc}`;
+        renderHotspots([{ x: 62, y: 48, color: "red", label: "【口袋車票】", sub: "點擊抽出檢視", onClick: openTicketModal }]);
+      } else if (state.scene === "scene5") {
+        bc.textContent = "主衣櫃 > 左下收納盒";
+        bg.src = makeSceneSvg("scene5", "#2d2a24");
+        caption.textContent = "紙箱裡有舊鑰匙、超商繳費單與一張撕裂的相片。";
+        renderHotspots([
+          { x: 33, y: 39, color: "blue", label: "鑰匙", onClick: () => showInlineDetail(33, 39, "生鏽鑰匙", "鑰匙圈繫著泛黃布條，字跡已模糊難辨。") },
+          { x: 65, y: 48, color: "blue", label: "超商繳費單", onClick: () => showInlineDetail(65, 48, "超商繳費單", "逾期未繳，總計 NT$420。") },
+          { x: 37, y: 67, color: "red", labelAbove: "檢視照片", onClick: openPhotoModal }
+        ]);
+      } else if (state.scene === "scene6") {
+        bc.textContent = "主衣櫃 > 抽屜";
+        bg.src = makeSceneSvg("scene6", "#2b2621");
+        caption.textContent = "抽屜裡塞滿診斷證明、藥盒藥罐與公告認領期。";
+        renderHotspots([
+          { x: 30, y: 36, color: "blue", onClick: () => showInlineDetail(30, 36, "診斷證明書", "多份就醫紀錄與門診收據，顯示長期治療歷程。") },
+          { x: 67, y: 27, color: "blue", onClick: () => showInlineDetail(67, 27, "藥盒與藥罐", "多款藥盒與藥罐散落其中，部分已空。") },
+          { x: 61, y: 44, color: "blue", onClick: () => showInlineDetail(61, 44, "公告認領期：第 18 天", "剩餘 7 天（25 天期限）。若逾期無人認領，將依規定辦理後續程序。") }
+        ]);
+      } else if (state.scene === "scene7") {
+        bc.textContent = "主衣櫃 > 保險櫃";
+        bg.src = makeSceneSvg("scene7", "#3a2222");
+        caption.textContent = "斑駁的金屬保險櫃上鎖著，點擊「輸入密碼」靠近鍵盤。";
+        renderHotspots([{ x: 50, y: 60, color: "red", label: "輸入密碼", onClick: () => { state.keypadInput = ""; goScene("scene7b"); } }]);
+      } else if (state.scene === "scene7b") {
+        bc.textContent = "主衣櫃 > 保險櫃 > 鍵盤特寫";
+        bg.src = makeSceneSvg("scene7b", "#2c2424");
+        caption.textContent = state.feedbackMsg || "輸入 4 位數密碼（* 清除、# 確認）。提示：與相片背面日期呼應。";
+        const layer = document.getElementById("hotspots-layer");
+        layer.innerHTML = "";
+        const screen = document.createElement("div");
+        screen.className = "keypad-screen";
+        screen.textContent = state.keypadInput.padEnd(4, "·");
+        const grid = document.createElement("div");
+        grid.className = "keypad-grid";
+        ["1","2","3","4","5","6","7","8","9","*","0","#"].forEach((k) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "key-btn"; b.textContent = k;
+          b.addEventListener("click", () => {
+            if (k === "*") { state.keypadInput = ""; state.feedbackMsg = "已清除輸入。"; render(); }
+            else if (k === "#") { verifySafeCode(); }
+            else if (state.keypadInput.length < 4) {
+              state.keypadInput += k; state.feedbackMsg = "";
+              if (state.keypadInput.length === 4) verifySafeCode(); else render();
+            }
+          });
+          grid.appendChild(b);
+        });
+        layer.appendChild(screen); layer.appendChild(grid);
+      } else if (state.scene === "scene8") {
+        bc.textContent = "主衣櫃 > 保險櫃（已打開）";
+        bg.src = makeSceneSvg("scene8", "#2a2323");
+        caption.textContent = "保險櫃已開啟，裡面放著身分證與存摺。";
+        renderHotspots([
+          { x: 35, y: 71, color: "red", label: "身分證", onClick: openIdCardModal },
+          { x: 55, y: 60, color: "blue", label: "存摺", onClick: () => showInlineDetail(55, 60, "銀行存摺", "一本看起來有點破舊的存簿 最後刷新的帳戶餘額只剩下19元……") }
+        ]);
+        const btnOpenDed = document.createElement("button");
+        btnOpenDed.type = "button"; btnOpenDed.className = "primary"; btnOpenDed.textContent = "前往主角身世推演表 →";
+        btnOpenDed.addEventListener("click", () => document.getElementById("drawer").classList.add("open"));
+        actions.appendChild(btnOpenDed);
+      }
+    }
+
+    function verifySafeCode() {
+      if (state.keypadInput === SAFE_CODE) {
+        state.safeUnlocked = true; state.keypadInput = ""; saveState(); goScene("scene8");
+      } else {
+        state.keypadInput = ""; state.feedbackMsg = "密碼錯誤（按 * 可清除重試）。"; render();
+      }
+    }
+
+    function syncDeductionUI() {
+      document.querySelectorAll(".quiz-block").forEach((block) => {
+        const q = block.dataset.q;
+        const chosen = state.selections[q] || [];
+        block.querySelectorAll("input[type=checkbox]").forEach((cb) => {
+          cb.checked = chosen.includes(cb.value);
+          cb.onchange = () => {
+            state.selections[q] = Array.from(block.querySelectorAll("input:checked")).map((x) => x.value);
+            saveState();
+          };
+        });
+      });
+      const noteEl = document.getElementById("custom-note");
+      noteEl.value = state.customNote;
+      noteEl.oninput = () => { state.customNote = noteEl.value; saveState(); };
+      if (state.story) document.getElementById("story-output").textContent = state.story;
+    }
+
+    function generateStory() {
+      const f = state.selections.family || [];
+      const e = state.selections.economy || [];
+      const h = state.selections.health || [];
+      const n = state.selections.name || [];
+
+      const nameLine = n.includes("lin_zhiming")
+        ? "主角名叫「林志明」，戶籍登記在彰化縣"
+        : "主角的身分在檔案中仍顯模糊";
+      const homeLine = e.includes("broke") || e.includes("unclaimed_notice")
+        ? "晚年租住在簡陋居所、經濟拮据（存摺餘額僅 19 元，並有逾期未繳的 NT$420 超商繳費單）"
+        : "在城市邊緣獨自生活";
+      const familyLine = f.includes("estranged") || f.includes("photo_bond")
+        ? "沒有能即時聯繫上的家人——雖然留有 2008 年 5 月 7 號的撕裂合照與往返台北、彰化的車票，但電話始終無人接聽"
+        : "與周遭人群的聯繫已然中斷";
+      const healthLine = h.includes("illness") || h.includes("alone_care")
+        ? "抽屜裡堆滿診斷證明、藥盒與藥罐，顯示他長期在病痛與孤立中撐著。"
+        : "最後的日子缺乏足夠的照護支持。";
+
+      const whyUnclaimed = (f.includes("estranged") || e.includes("unclaimed_notice") || n.includes("unclaimed_status"))
+        ? "正因為戶籍與家屬斷聯、經濟無以為繼，加上 25 天認領公告到期仍無人出面，他才會在有名字的情況下，成為無人認領的「無名之身」。"
+        : "你的勾選顯示線索仍有些缺口，不妨再對照車票、抽屜與保險櫃重新檢視。";
+
+      const lines = [
+        "【主角身世推演】",
+        `${nameLine}，${homeLine}，${familyLine}。`,
+        healthLine,
+        whyUnclaimed
+      ];
+      if (state.customNote.trim()) lines.push(`補充推演：${state.customNote.trim()}`);
+
+      state.story = lines.join("\n\n");
+      document.getElementById("story-output").textContent = state.story;
+      saveState();
+    }
+
+    document.getElementById("btn-back").addEventListener("click", () => {
+      if (state.history.length) { document.getElementById("inline-detail-layer").innerHTML = ""; state.scene = state.history.pop(); render(); }
+    });
+    document.getElementById("btn-deduction").addEventListener("click", () => document.getElementById("drawer").classList.add("open"));
+    document.getElementById("btn-drawer-close").addEventListener("click", () => document.getElementById("drawer").classList.remove("open"));
+    const toggleFlip = () => document.getElementById("flip-inner").classList.toggle("flipped");
+    document.getElementById("flip-inner").addEventListener("click", toggleFlip);
+    document.getElementById("btn-flip-toggle").addEventListener("click", toggleFlip);
+    document.getElementById("btn-modal-close").addEventListener("click", () => document.getElementById("flip-modal").classList.remove("open"));
+    document.getElementById("btn-generate-story").addEventListener("click", generateStory);
+    document.getElementById("btn-copy-story").addEventListener("click", () => navigator.clipboard?.writeText(document.getElementById("story-output").textContent));
+    document.getElementById("btn-reset-deduction").addEventListener("click", () => {
+      state.selections = { family: [], economy: [], health: [], name: [] };
+      state.customNote = ""; state.story = "";
+      document.getElementById("story-output").textContent = "勾選四個維度的線索後點擊「生成主角完整身世」。";
+      saveState(); syncDeductionUI();
+    });
+
+    loadState(); syncDeductionUI(); render();
+  </script>
+</body>
+</html>
